@@ -26,7 +26,13 @@ ROOT="${SCRATCH_ROOT:-/gpfs/scratch/$USER}"
 RESULTS="$ROOT/results"
 REPO="$ROOT/agent-kv-retention"
 PY="$RESULTS/venv/bin/python"
-MODEL_PATH="$RESULTS/models/Qwen2.5-7B"
+MODEL_ID="${WEEK9_MODEL_ID:-meta-llama/Llama-3.1-8B}"
+MODEL_PATH="${WEEK9_MODEL_DIR:-$RESULTS/models/$(basename "$MODEL_ID")}"
+# Sweep well past 8K: the held-out traces have a ~122K median context, so a
+# 1K-8K result forces a 15x extrapolation. 'last' logits keep the LM head from
+# materializing a [1, seq, vocab] tensor, which is what makes 64K feasible.
+CONTEXTS="${WEEK9_CONTEXTS:-1024,4096,16384,32768,65536}"
+LOGITS_MODE="${WEEK9_LOGITS:-last}"
 RUN_DIR="$RESULTS/week9_$SLURM_JOB_ID"
 
 mkdir -p "$RUN_DIR/tmp" "$RESULTS/cuda_cache" "$RESULTS/hf_cache" "$RESULTS/torch_cache"
@@ -104,10 +110,12 @@ PY
 "$PY" -m unittest discover -s tests -p 'test_calibration.py' -v
 
 echo "Running real prefill measurements in $RUN_DIR"
+echo "model=$MODEL_ID contexts=$CONTEXTS logits=$LOGITS_MODE"
 "$PY" -m experiments.benchmark_prefill \
     --model-id "$MODEL_PATH" \
     --dtype float16 \
-    --context-lengths 1024,2048,4096,8192 \
+    --context-lengths "$CONTEXTS" \
+    --logits "$LOGITS_MODE" \
     --warmup 2 \
     --repeats 5 \
     --output "$RUN_DIR/prefill_measurements.csv"
@@ -116,7 +124,7 @@ echo "Summarizing throughput and calculating assumed-cost scenarios"
 "$PY" -m experiments.calibrate_costs \
     --measurements "$RUN_DIR/prefill_measurements.csv" \
     --out-dir "$RUN_DIR" \
-    --contexts 1024,2048,4096,8192 \
+    --contexts "$CONTEXTS,122065" \
     --budgets 300000,600000,1200000 \
     --c0-values 0.1,0.2,0.4,0.8
 
