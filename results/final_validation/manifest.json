@@ -1,0 +1,7 @@
+{
+  "commit": "1fd5d98a668bfab2a417f2627c064e03e2c37653",
+  "seed": 560,
+  "outer_folds": 5,
+  "inner_tune_fraction": 0.2,
+  "note": "Per-pause model costs; uncalibrated; baseline objective ablation not full Continuum reproduction. Bootstrap conditional on fitted folds."
+}
