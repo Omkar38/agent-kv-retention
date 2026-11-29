@@ -6,7 +6,11 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --gres=gpu:1
 #SBATCH --mem=50G
-#SBATCH --time=02:00:00
+# The measurement is 28 forward passes on a 7B model plus a ~15 GB weight load
+# from GPFS: minutes, not hours. A 2 h request pushed the job behind a
+# saturated a100 queue (estimated start five days out); 30 min lets the
+# backfill scheduler slot it into gaps between larger jobs.
+#SBATCH --time=00:30:00
 #SBATCH --output=/gpfs/scratch/%u/results/week9_%j.out
 #SBATCH --error=/gpfs/scratch/%u/results/week9_%j.err
 
