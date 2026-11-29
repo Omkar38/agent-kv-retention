@@ -16,6 +16,23 @@ export TORCH_HOME="$RESULTS/torch_cache"
 export TMPDIR="$RESULTS/tmp"
 export XDG_CACHE_HOME="$RESULTS/cache"
 
+# 'module' is a shell function supplied by the login profile, so it vanishes
+# when this script is run non-interactively (bash setup_week9.sh, cron, nohup).
+# Bootstrap it rather than failing with "module: command not found".
+if ! type module >/dev/null 2>&1; then
+    for init in /etc/profile.d/modules.sh "${MODULESHOME:-/usr/share/Modules}/init/bash"; do
+        if [[ -f "$init" ]]; then
+            # shellcheck disable=SC1090
+            . "$init"
+            break
+        fi
+    done
+fi
+if ! type module >/dev/null 2>&1; then
+    echo "ERROR: environment modules unavailable; cannot select a Python." >&2
+    exit 1
+fi
+
 if [[ ! -f "$REPO/week4/requirements.txt" ]]; then
     echo "ERROR: clone week9-cost-calibration into $REPO first." >&2
     exit 1
