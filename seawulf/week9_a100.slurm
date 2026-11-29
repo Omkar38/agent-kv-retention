@@ -44,15 +44,44 @@ export OMP_NUM_THREADS=4
 # Must match seawulf/setup_week9.sh. python/3.11.2 lacks the ssl module on
 # Milan; 3.12.0 has it. torch 2.4.1 ships its own CUDA 12.1 runtime, so the
 # toolkit module is only for nvcc/driver consistency.
-# SeaWulf's module machinery reads variables it does not define, so relax
-# nounset across module operations only.
+# Modulefiles on SeaWulf are per-architecture AND node-local: python/3.12.0
+# exists in /etc/modulefiles/milan (the login node's tree) but NOT in the tree
+# the a100 compute nodes resolve to. Under 'set -e' the failed 'module load'
+# killed this job in 3 seconds with NonZeroExitCode.
+#
+# The interpreter itself is on shared storage, so depend on that path rather
+# than on the module system. Module loads are best-effort only.
+PYROOT="${PYROOT:-/gpfs/software/python/milan/3.12.0}"
 set +u
-module load python/3.12.0
-module load cuda121/toolkit/12.1
+module use /etc/modulefiles/milan >/dev/null 2>&1 || true
+module load python/3.12.0 >/dev/null 2>&1 || true
+module load cuda121/toolkit/12.1 >/dev/null 2>&1 \
+    || module load cuda120/toolkit/12.0 >/dev/null 2>&1 || true
 set -u
+
+# torch ships its own CUDA runtime, so a missing toolkit module is survivable;
+# a missing libpython is not.
+if [[ -d "$PYROOT/lib" ]]; then
+    export LD_LIBRARY_PATH="$PYROOT/lib:${LD_LIBRARY_PATH:-}"
+    export PATH="$PYROOT/bin:$PATH"
+fi
+
+# Record what this node actually is, so an environment mismatch is diagnosable
+# from the job log alone instead of needing another queue wait to investigate.
+echo "node=$(hostname) arch=$(uname -m)"
+echo "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | xargs)"
+echo "MODULEPATH=${MODULEPATH:-unset}"
+echo "PYROOT=$PYROOT"
 
 if [[ ! -x "$PY" ]]; then
     echo "ERROR: missing virtual environment $PY. Run seawulf/setup_week9.sh first." >&2
+    exit 1
+fi
+# Executable is not the same as runnable: the venv needs libpython from PYROOT,
+# which is why this check runs the interpreter rather than just stat-ing it.
+if ! "$PY" -c 'import sys; print("venv python", sys.version.split()[0])'; then
+    echo "ERROR: $PY exists but cannot execute on $(hostname)." >&2
+    echo "       Check PYROOT=$PYROOT and LD_LIBRARY_PATH." >&2
     exit 1
 fi
 if [[ ! -f "$MODEL_PATH/config.json" ]]; then
