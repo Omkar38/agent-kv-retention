@@ -98,6 +98,17 @@ policies under matched traces and the calibrated prefill assumptions.
 5. Preserve the original 357,161-row, 33-column dataset and past experiment results.
 6. Distinguish simulator sensitivity from real-world latency improvements.
 
+## Collected result (2026-11-29)
+
+The first step is done. On an NVIDIA A100 80GB PCIe (SeaWulf `a100-01`, Slurm
+job 2468998), Qwen2.5-7B in float16 prefills at a median **11,307 tok/s** over
+20 observations across 1K/2K/4K/8K contexts; p10 11,059, p90 11,501, spread
+1.044x. Artifacts, modeled `B`, the break-even sweep and the full limits list:
+[`results/calibration/week9_a100_2468998/RESULTS.md`](../results/calibration/week9_a100_2468998/RESULTS.md).
+
+Per rule 4 above, `c0` remains uncalibrated: this is prefill-throughput
+calibration plus `c` sensitivity, NOT full hardware cost calibration.
+
 ## Remaining beyond the first Week 9 step
 
 To calibrate c itself requires a serving experiment measuring how retained

@@ -217,11 +217,21 @@ agent-kv-retention/
 The experimental Week 9 calibration workflow is documented in
 [docs/WEEK9_CALIBRATION.md](docs/WEEK9_CALIBRATION.md). It provides an optional
 CUDA prefill timing harness, a measured-throughput summary, and a break-even
-sensitivity grid across both occupancy-cost assumptions. **No GPU
-measurements have yet been collected in this branch.** Prefill measurements
-alone cannot identify the opportunity cost of GPU memory or validate modeled
-system-level latency gains. The dataset and previous policy results are
-unchanged.
+sensitivity grid across both occupancy-cost assumptions.
+
+**Measured 2026-11-29 on an NVIDIA A100 80GB PCIe** (SeaWulf, Slurm job
+2468998): Qwen2.5-7B in `float16` prefills at a **median 11,307 tok/s** over 20
+observations spanning 1K–8K tokens, with a p90/p10 spread of only 1.044x. Full
+numbers, provenance and limits:
+[results/calibration/week9_a100_2468998/RESULTS.md](results/calibration/week9_a100_2468998/RESULTS.md).
+
+This calibrates the recompute term `B = context_tokens / 11,307`. It does
+**not** calibrate `c`, the opportunity cost of GPU memory, so break-even
+`b = B/c` remains a scenario sweep rather than a measured quantity. Prefill
+measurements alone cannot identify that cost or validate modeled system-level
+latency gains, and 8K tokens is far below the ~122K median trace context, so
+trace-scale `B` is extrapolation. The model is Qwen, not Llama 3.1. The dataset
+and previous policy results are unchanged.
 
 ## Reproducibility
 
@@ -265,8 +275,10 @@ bit-exact reproduction from seed + SHA256 alone are too strong.
    Under `c` fixed, `b` spans 622×; under `c` proportional, `b` is identical for every request and a
    fixed TTL becomes a strong baseline. The two modes disagree about whether prediction helps, so
    results are reported under both rather than one being assumed.
-3. **`B/c` is uncalibrated.** *(open — Week 9.)* Absolute GPU-seconds are not meaningful until
-   hardware measurement lands. All current claims are policy-vs-policy under one shared model.
+3. **`B/c` is partly calibrated.** *(`B` measured Week 9; `c` still open.)* Prefill throughput is
+   now measured on an A100 80GB (11,307 tok/s, Qwen2.5-7B fp16), which fixes `B` for contexts up
+   to 8K. `c`, the opportunity cost of holding GPU memory, is still an assumption, so absolute
+   GPU-seconds remain non-comparable and all claims stay policy-vs-policy under one shared model.
 4. **Pause-level vs request-level statistics.** *(settled.)* TraceLab's ~38 s median / ~44 min p99
    describe *complete requests*. Everything here uses pause-level numbers.
 
