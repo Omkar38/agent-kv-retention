@@ -22,8 +22,13 @@ export XDG_CACHE_HOME="$RESULTS/cache"
 if ! type module >/dev/null 2>&1; then
     for init in /etc/profile.d/modules.sh "${MODULESHOME:-/usr/share/Modules}/init/bash"; do
         if [[ -f "$init" ]]; then
+            # SeaWulf's module init sources /etc/sysconfig/modules/init.sh,
+            # which reads ENABLE_LMOD without defining it. Under 'set -u' that
+            # is fatal, so relax nounset across the source only.
+            set +u
             # shellcheck disable=SC1090
             . "$init"
+            set -u
             break
         fi
     done
@@ -42,9 +47,12 @@ fi
 # PyPI under it ("Can't connect to HTTPS URL because the SSL module is not
 # available"). python/3.12.0 carries OpenSSL 3.5.8 and works. Keep this module
 # identical in setup and the batch script, or the venv will not match the job.
+set +u
 module load python/3.12.0
+set -u
 
 python3 --version
+python3 -c 'import ssl; print("ssl:", ssl.OPENSSL_VERSION)'
 python3 -m venv "$VENV"
 "$VENV/bin/python" -m pip install --upgrade pip wheel setuptools
 "$VENV/bin/python" -m pip install -r "$REPO/week4/requirements.txt"
