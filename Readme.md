@@ -14,6 +14,8 @@ How should an LLM serving system spend its GPU memory across many concurrent age
 
 ---
 
+> **Final presentation validation (Nov 29):** see [validation notes and proofs](docs/FINAL_PRESENTATION_VALIDATION.md). The new experiment `python3 -m experiments.run_final_validation` uses fold-local threshold and lambda selection and two empirical TTL objectives. Historical CV cost gains are exploratory pending rerun; no new numerical claims are made.
+
 ## The problem
 
 LLM inference servers hold the key-value (KV) caches of many concurrent sessions in one fixed GPU memory pool. When the pool fills, arriving requests queue.
@@ -55,7 +57,7 @@ Continuum derives its TTL properly, selecting the retention time that maximizes 
 
 Meanwhile [Choi & Joshi](https://arxiv.org/abs/2608.30830) and [ConServe](https://arxiv.org/abs/2606.01839) argue per-request prediction may be unnecessary at all. The literature disagrees and nobody has tested the disagreement directly.
 
-**We treat prediction quality as an independent variable** and characterize the regimes where prediction-aware retention beats prediction-free retention. We measure consistency and robustness empirically; we do not claim them as theorems.
+**We treat prediction quality as an independent variable** and characterize the regimes where prediction-aware retention beats prediction-free retention. We adapt the known single-pause consistency and robustness guarantees; the multi-request results are empirical. See the final validation notes.
 
 ## What we build
 
@@ -82,11 +84,13 @@ Seven policies as interchangeable functions over identical traces:
 
 1. Immediate eviction (current vLLM / SGLang behavior)
 2. Always-retain
-3. LRU
+3. Fixed TTL
 4. Prediction-free break-even TTL
 5. Continuum-style TTL *(our reconstruction from the published description; not comparable to figures in the original paper)*
 6. Ours (λ-policy)
-7. Offline optimum
+7. Per-pause clairvoyant oracle
+
+LRU is a victim-selection rule under memory pressure, not a retention policy.
 
 **Swept:** memory budget (abundant → scarce), concurrency, prediction error (clean → biased → shifted → tail-heavy → adversarial).
 
@@ -147,9 +151,9 @@ and never told the model what had already happened in the session. Within a sess
 makes the next pause **6.15× more likely** to be long (37.5% vs a 6.1% base rate; lag-1
 autocorrelation 0.396). Adding session history (`src/features.py`) raises average precision from
 **0.336 → 0.519** and roughly doubles precision at the operating point. Cross-validated over all
-3,667 sessions, prediction-aware retention now **significantly beats the prediction-free rule in
+3,666 scored sessions, prediction-aware retention **shows exploratory improvements over the prediction-free rule in
 both cost models** (fixed +0.059, 95% CI [+0.016, +0.103]; proportional +0.050, [+0.019, +0.082]) —
-reversing finding #1. The single inherited test split could not see this: its long-pause rate is
+subject to fold-local hyperparameter validation before confirmatory interpretation. The single inherited test split could not see this: its long-pause rate is
 4.50% against 6.47% in train, so it is unrepresentative on exactly the quantity that matters.
 
 Some spread is genuinely irreducible — within identical (provider, tool, tool-count,
