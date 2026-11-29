@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Prepare Week 9 Python environment on SeaWulf's MILAN login node.
-# All installed packages and caches remain under /gpfs/scratch/hanglu/results.
+# All installed packages and caches remain under $SCRATCH_ROOT/results.
 set -euo pipefail
 
-ROOT="/gpfs/scratch/hanglu"
+# Defaults to the invoking user's scratch. Override SCRATCH_ROOT to relocate.
+ROOT="${SCRATCH_ROOT:-/gpfs/scratch/$USER}"
 RESULTS="$ROOT/results"
 REPO="$ROOT/agent-kv-retention"
 VENV="$RESULTS/venv"

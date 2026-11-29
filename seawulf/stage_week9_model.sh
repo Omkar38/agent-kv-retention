@@ -3,7 +3,7 @@
 # This may require many GB of disk/network. Do not run on a compute node.
 set -euo pipefail
 
-ROOT="/gpfs/scratch/hanglu"
+ROOT="${SCRATCH_ROOT:-/gpfs/scratch/$USER}"
 RESULTS="$ROOT/results"
 PY="$RESULTS/venv/bin/python"
 MODEL_ID="Qwen/Qwen2.5-7B"

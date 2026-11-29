@@ -7,14 +7,18 @@
 #SBATCH --gres=gpu:1
 #SBATCH --mem=50G
 #SBATCH --time=02:00:00
-#SBATCH --output=/gpfs/scratch/hanglu/results/week9_%j.out
-#SBATCH --error=/gpfs/scratch/hanglu/results/week9_%j.err
+#SBATCH --output=/gpfs/scratch/%u/results/week9_%j.out
+#SBATCH --error=/gpfs/scratch/%u/results/week9_%j.err
 
-# Important: mkdir -p /gpfs/scratch/hanglu/results BEFORE sbatch.
+# Important: mkdir -p /gpfs/scratch/$USER/results BEFORE sbatch. Slurm expands
+# %u to the submitting user in the log paths above but does NOT expand shell
+# variables there, so the directory must already exist or the job dies on its
+# first write.
 # All runtime results, logs, caches and model files remain within results.
 set -euo pipefail
 
-ROOT="/gpfs/scratch/hanglu"
+# Defaults to the submitting user's scratch. Override SCRATCH_ROOT to relocate.
+ROOT="${SCRATCH_ROOT:-/gpfs/scratch/$USER}"
 RESULTS="$ROOT/results"
 REPO="$ROOT/agent-kv-retention"
 PY="$RESULTS/venv/bin/python"

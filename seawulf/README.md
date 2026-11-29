@@ -3,10 +3,13 @@
 This directory contains all files needed to run the Week 9 prefill benchmark
 and cost-model sensitivity analysis on Stony Brook's SeaWulf A100 partition.
 
-**Paths are fixed for this run:**
+**Paths resolve to the submitting user's scratch.** Every script defaults to
+`/gpfs/scratch/$USER`; set `SCRATCH_ROOT` to relocate. The Slurm log paths use
+Slurm's `%u` substitution, which Slurm expands but shell variables are not —
+so `results/` must exist before `sbatch`.
 
-- Working repository: /gpfs/scratch/hanglu/agent-kv-retention
-- All generated outputs: **/gpfs/scratch/hanglu/results**
+- Working repository: /gpfs/scratch/$USER/agent-kv-retention
+- All generated outputs: **/gpfs/scratch/$USER/results**
 - Python environment: results/venv
 - Downloaded model: results/models/Qwen2.5-7B
 - Run artifacts: results/week9_JOBID/
@@ -21,15 +24,15 @@ elsewhere intentionally.
 From your local computer:
 
 ~~~bash
-ssh hanglu@milan.seawulf.stonybrook.edu
+ssh <your-netid>@milan.seawulf.stonybrook.edu
 ~~~
 
 On SeaWulf:
 
 ~~~bash
-mkdir -p /gpfs/scratch/hanglu/results
-cd /gpfs/scratch/hanglu
-git clone -b week9-cost-calibration \
+mkdir -p /gpfs/scratch/$USER/results
+cd /gpfs/scratch/$USER
+git clone -b week9-olashkare-paths \
   https://github.com/Omkar38/agent-kv-retention.git agent-kv-retention
 cd agent-kv-retention
 ~~~
@@ -37,18 +40,18 @@ cd agent-kv-retention
 If you already have the repository instead of cloning again:
 
 ~~~bash
-cd /gpfs/scratch/hanglu/agent-kv-retention
+cd /gpfs/scratch/$USER/agent-kv-retention
 git fetch origin
-git switch week9-cost-calibration
-git pull --ff-only origin week9-cost-calibration
+git switch week9-olashkare-paths
+git pull --ff-only origin week9-olashkare-paths
 ~~~
 
 ## 2. Install packages (once, on the login node)
 
 ~~~bash
-cd /gpfs/scratch/hanglu/agent-kv-retention
+cd /gpfs/scratch/$USER/agent-kv-retention
 bash seawulf/setup_week9.sh \
-  2>&1 | tee /gpfs/scratch/hanglu/results/week9_setup.log
+  2>&1 | tee /gpfs/scratch/$USER/results/week9_setup.log
 ~~~
 
 This uses SeaWulf's Python module and makes a Python venv under results/venv.
@@ -62,7 +65,7 @@ week9_a100.slurm.
 
 ~~~bash
 bash seawulf/stage_week9_model.sh \
-  2>&1 | tee /gpfs/scratch/hanglu/results/week9_model_download.log
+  2>&1 | tee /gpfs/scratch/$USER/results/week9_model_download.log
 ~~~
 
 The default is Qwen/Qwen2.5-7B (an open-weight 7B causal LM, Apache-2.0).
@@ -81,7 +84,7 @@ be labeled as Qwen, not presented as a measured Llama throughput.
 ~~~bash
 module load slurm
 sinfo -p a100
-cd /gpfs/scratch/hanglu/agent-kv-retention
+cd /gpfs/scratch/$USER/agent-kv-retention
 sbatch seawulf/week9_a100.slurm
 squeue -u "$USER"
 ~~~
@@ -95,7 +98,7 @@ connection.
 
 All artifacts go to:
 
-    /gpfs/scratch/hanglu/results/week9_<SLURM_JOB_ID>/
+    /gpfs/scratch/$USER/results/week9_<SLURM_JOB_ID>/
 
 Expected:
 - prefill_measurements.csv — observed per-run prefill durations
@@ -107,16 +110,16 @@ Expected:
 
 Slurm logs are separate but also inside the results directory:
 
-    /gpfs/scratch/hanglu/results/week9_<SLURM_JOB_ID>.out
-    /gpfs/scratch/hanglu/results/week9_<SLURM_JOB_ID>.err
+    /gpfs/scratch/$USER/results/week9_<SLURM_JOB_ID>.out
+    /gpfs/scratch/$USER/results/week9_<SLURM_JOB_ID>.err
 
 ## 5. Check progress and results
 
 ~~~bash
 squeue -u "$USER"
-ls -lh /gpfs/scratch/hanglu/results/week9_*
-tail -n 50 /gpfs/scratch/hanglu/results/week9_<JOBID>.out
-cat /gpfs/scratch/hanglu/results/week9_<JOBID>.err
+ls -lh /gpfs/scratch/$USER/results/week9_*
+tail -n 50 /gpfs/scratch/$USER/results/week9_<JOBID>.out
+cat /gpfs/scratch/$USER/results/week9_<JOBID>.err
 ~~~
 
 Replace <JOBID> with the Slurm job ID. Once finished, inspect
