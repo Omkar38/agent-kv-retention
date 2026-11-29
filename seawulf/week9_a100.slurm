@@ -37,8 +37,11 @@ export TRANSFORMERS_OFFLINE=1
 export TOKENIZERS_PARALLELISM=false
 export OMP_NUM_THREADS=4
 
-module load python/3.11.2
-module load cuda120/toolkit/12.0
+# Must match seawulf/setup_week9.sh. python/3.11.2 lacks the ssl module on
+# Milan; 3.12.0 has it. torch 2.4.1 ships its own CUDA 12.1 runtime, so the
+# toolkit module is only for nvcc/driver consistency.
+module load python/3.12.0
+module load cuda121/toolkit/12.1
 
 if [[ ! -x "$PY" ]]; then
     echo "ERROR: missing virtual environment $PY. Run seawulf/setup_week9.sh first." >&2

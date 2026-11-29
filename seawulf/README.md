@@ -57,9 +57,10 @@ bash seawulf/setup_week9.sh \
 This uses SeaWulf's Python module and makes a Python venv under results/venv.
 It installs CUDA-enabled PyTorch, Transformers, Accelerate, the Week 4
 requirements and the Hugging Face Hub client. It also executes the Week 9
-CPU-only unit tests. If module load fails, check "module avail python"
-on Milan and use the same Python version in BOTH setup_week9.sh and
-week9_a100.slurm.
+CPU-only unit tests. It loads python/3.12.0: Milan's python/3.11.2 is built
+without the ssl module, so pip cannot reach PyPI under it. If you change the
+Python module, change it in BOTH setup_week9.sh and week9_a100.slurm or the
+venv will not match the job.
 
 ## 3. Stage the model before submitting the GPU job
 
