@@ -33,6 +33,11 @@ MODEL_PATH="${WEEK9_MODEL_DIR:-$RESULTS/models/$(basename "$MODEL_ID")}"
 # materializing a [1, seq, vocab] tensor, which is what makes 64K feasible.
 CONTEXTS="${WEEK9_CONTEXTS:-1024,4096,16384,32768,65536}"
 LOGITS_MODE="${WEEK9_LOGITS:-last}"
+# Both Llama-3.1-8B and Qwen2.5-7B ship bfloat16, so bf16 is the native compute
+# precision and the default here. A100 tensor cores run fp16 and bf16 at the
+# same rate, so this is a fidelity choice rather than a speed one; jobs 2468998
+# and 2470268 predate it and used float16.
+DTYPE="${WEEK9_DTYPE:-bfloat16}"
 RUN_DIR="$RESULTS/week9_$SLURM_JOB_ID"
 
 mkdir -p "$RUN_DIR/tmp" "$RESULTS/cuda_cache" "$RESULTS/hf_cache" "$RESULTS/torch_cache"
@@ -110,10 +115,10 @@ PY
 "$PY" -m unittest discover -s tests -p 'test_calibration.py' -v
 
 echo "Running real prefill measurements in $RUN_DIR"
-echo "model=$MODEL_ID contexts=$CONTEXTS logits=$LOGITS_MODE"
+echo "model=$MODEL_ID contexts=$CONTEXTS logits=$LOGITS_MODE dtype=$DTYPE"
 "$PY" -m experiments.benchmark_prefill \
     --model-id "$MODEL_PATH" \
-    --dtype float16 \
+    --dtype "$DTYPE" \
     --context-lengths "$CONTEXTS" \
     --logits "$LOGITS_MODE" \
     --warmup 2 \
