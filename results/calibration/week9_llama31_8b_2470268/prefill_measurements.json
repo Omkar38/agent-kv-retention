@@ -1,0 +1,30 @@
+{
+  "model_id": "/gpfs/scratch/olashkare/results/models/Llama-3.1-8B",
+  "gpu_name": "NVIDIA A100 80GB PCIe",
+  "dtype": "float16",
+  "torch_version": "2.4.1+cu121",
+  "transformers_version": "4.57.6",
+  "python_version": "3.12.0",
+  "sequence_lengths_requested": [
+    1024,
+    4096,
+    16384,
+    32768,
+    65536
+  ],
+  "sequence_lengths_measured": [
+    1024,
+    4096,
+    16384,
+    32768,
+    65536
+  ],
+  "skipped_context_lengths": [],
+  "warmup": 2,
+  "repeats": 5,
+  "logits_mode": "last",
+  "attn_implementation": "sdpa",
+  "method": "CUDA synchronized forward pass with use_cache=True on synthetic input",
+  "logits_note": "logits_mode=all applies the LM head to every position; logits_mode=last applies it to the final position only, which is what a serving engine does during prefill. 'last' lowers both time and peak memory, so timings are not comparable across modes.",
+  "caveat": "Peak allocated VRAM includes model and activations; not measured isolated KV-cache bytes. No queueing or concurrent-request calibration."
+}

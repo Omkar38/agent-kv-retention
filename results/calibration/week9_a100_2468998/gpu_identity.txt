@@ -1,0 +1,5 @@
+Driver Version                                         : 610.57.04 [Deprecated; will be removed in CUDA 14.0. Use KMD Version instead]
+CUDA Version                                           : 13.3 [Deprecated; will be removed in CUDA 14.0. Use CUDA UMD Version instead]
+    Product Name                                       : NVIDIA A100 80GB PCIe
+        Total                                          : 81920 MiB
+        Total                                          : 131072 MiB

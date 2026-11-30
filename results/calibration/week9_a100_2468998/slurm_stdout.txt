@@ -1,0 +1,71 @@
+node=a100-01 arch=x86_64
+cpu=Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+MODULEPATH=/etc/scl/modulefiles:/cm/local/modulefiles:/cm/shared/modulefiles:/etc/modulefiles/xeonMax:/etc/modulefiles/skylake:/etc/modulefiles/milan:/etc/modulefiles/haswell
+PYROOT=/gpfs/software/python/milan/3.12.0
+venv python 3.12.0
+PyTorch: 2.4.1+cu121 CUDA available: True
+GPU: NVIDIA A100 80GB PCIe
+Running real prefill measurements in /gpfs/scratch/olashkare/results/week9_2468998
+n=   1024 repeat=0 0.0920s (11,136 tok/s)
+n=   1024 repeat=1 0.0913s (11,212 tok/s)
+n=   1024 repeat=2 0.0920s (11,130 tok/s)
+n=   1024 repeat=3 0.0913s (11,214 tok/s)
+n=   1024 repeat=4 0.0921s (11,113 tok/s)
+n=   2048 repeat=0 0.1789s (11,449 tok/s)
+n=   2048 repeat=1 0.1782s (11,496 tok/s)
+n=   2048 repeat=2 0.1796s (11,400 tok/s)
+n=   2048 repeat=3 0.1766s (11,597 tok/s)
+n=   2048 repeat=4 0.1773s (11,549 tok/s)
+n=   4096 repeat=0 0.3588s (11,416 tok/s)
+n=   4096 repeat=1 0.3576s (11,456 tok/s)
+n=   4096 repeat=2 0.3587s (11,417 tok/s)
+n=   4096 repeat=3 0.3576s (11,454 tok/s)
+n=   4096 repeat=4 0.3578s (11,446 tok/s)
+n=   8192 repeat=0 0.7430s (11,025 tok/s)
+n=   8192 repeat=1 0.7404s (11,064 tok/s)
+n=   8192 repeat=2 0.7391s (11,084 tok/s)
+n=   8192 repeat=3 0.7407s (11,060 tok/s)
+n=   8192 repeat=4 0.7413s (11,051 tok/s)
+Wrote /gpfs/scratch/olashkare/results/week9_2468998/prefill_measurements.csv and provenance JSON.
+Summarizing throughput and calculating assumed-cost scenarios
+{
+  "sample_count": 20,
+  "tokens_per_s_median": 11306.976163807038,
+  "tokens_per_s_p10": 11059.298943822485,
+  "tokens_per_s_p90": 11500.908406173443,
+  "context_tokens_min": 1024.0,
+  "context_tokens_max": 8192.0,
+  "method": "median of per-run observed context_tokens / prefill_time_s"
+}
+
+Scenario break-even times:
+                                                  min       median          max
+c_mode       c0_assumed kv_budget_tokens                                       
+fixed        0.1        300000               0.905636     2.716907     7.245085
+                        600000               0.905636     2.716907     7.245085
+                        1200000              0.905636     2.716907     7.245085
+             0.2        300000               0.452818     1.358453     3.622542
+                        600000               0.452818     1.358453     3.622542
+                        1200000              0.452818     1.358453     3.622542
+             0.4        300000               0.226409     0.679227     1.811271
+                        600000               0.226409     0.679227     1.811271
+                        1200000              0.226409     0.679227     1.811271
+             0.8        300000               0.113204     0.339613     0.905636
+                        600000               0.113204     0.339613     0.905636
+                        1200000              0.113204     0.339613     0.905636
+proportional 0.1        300000             265.322926   265.322926   265.322926
+                        600000             530.645852   530.645852   530.645852
+                        1200000           1061.291704  1061.291704  1061.291704
+             0.2        300000             132.661463   132.661463   132.661463
+                        600000             265.322926   265.322926   265.322926
+                        1200000            530.645852   530.645852   530.645852
+             0.4        300000              66.330732    66.330732    66.330732
+                        600000             132.661463   132.661463   132.661463
+                        1200000            265.322926   265.322926   265.322926
+             0.8        300000              33.165366    33.165366    33.165366
+                        600000              66.330732    66.330732    66.330732
+                        1200000            132.661463   132.661463   132.661463
+
+Saved /gpfs/scratch/olashkare/results/week9_2468998 (no original dataset or results modified)
+Week 9 run complete: /gpfs/scratch/olashkare/results/week9_2468998
+Main files: /gpfs/scratch/olashkare/results/week9_2468998/prefill_measurements.csv and /gpfs/scratch/olashkare/results/week9_2468998/break_even_scenarios.csv

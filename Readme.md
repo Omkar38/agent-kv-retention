@@ -4,11 +4,11 @@
 
 How should an LLM serving system spend its GPU memory across many concurrent agent sessions that keep pausing for tool calls?
 
-> **Status (Week 8, Oct 2026):** Weeks 3–8 complete. Pause table, validated handoff dataset, duration prediction, retention policies, discrete-event simulator, offline optimum, the full prediction-quality sweep, a predictor retrained on the decision itself, and the session-history features that make prediction-aware retention beat the prediction-free rule.
+> **Status (Week 9, Nov 2026):** Weeks 3–9 complete. Week 9 adds the first hardware measurement: A100 prefill throughput to 64K context, which shows prefill is quadratic in context and that a flat rate understates `B` at trace scale by ~2.6x. Earlier weeks: Pause table, validated handoff dataset, duration prediction, retention policies, discrete-event simulator, offline optimum, the full prediction-quality sweep, a predictor retrained on the decision itself, and the session-history features that make prediction-aware retention beat the prediction-free rule.
 >
 > 📄 **Full narrative report: [`docs/PROJECT_REPORT.md`](docs/PROJECT_REPORT.md)** ([PDF](docs/PROJECT_REPORT.pdf)) · technical results: [`results/policy/REPORT.md`](results/policy/REPORT.md)
 >
-> Cost-model constants (`B`, `c`) are **not** hardware-calibrated, so absolute GPU-seconds are not meaningful; every claim is a comparison between policies under one shared model. Nothing here measures GPU KV-cache residency: pauses remain trace-derived proxies.
+> Cost-model constant `B` is now **partly hardware-calibrated** (A100 80GB, Llama-3.1-8B, contexts to 64K — Week 9); `c` is **not**. Absolute GPU-seconds therefore remain non-comparable and every claim is still a comparison between policies under one shared model. Nothing here measures GPU KV-cache residency: pauses remain trace-derived proxies.
 
 > **Canonical dataset:** `analysis/dataset/pause_handoff.parquet` — the Version 2 all-row categorized handoff (357,161 rows, 33 columns). Regenerate with `analysis/validation/build_pause_handoff.py`. See the [dataset guide](analysis/dataset/README.md). Do not use older filtered Parquet files.
 
@@ -212,6 +212,41 @@ agent-kv-retention/
 └── .github/workflows/        # CI for the Week 4 extended analysis
 ```
 
+## Week 9 — Measurement-driven cost sensitivity (new branch)
+
+The experimental Week 9 calibration workflow is documented in
+[docs/WEEK9_CALIBRATION.md](docs/WEEK9_CALIBRATION.md). It provides an optional
+CUDA prefill timing harness, a measured-throughput summary, and a break-even
+sensitivity grid across both occupancy-cost assumptions.
+
+**Measured on an NVIDIA A100 80GB PCIe** (SeaWulf). Two runs:
+
+| run | model | contexts | result |
+|---|---|---|---|
+| job 2468998 | Qwen2.5-7B fp16 | 1K–8K | 11,307 tok/s median, flat (p90/p10 1.044x) |
+| job 2470268 | **Llama-3.1-8B** fp16 | **1K–64K** | 11,270 tok/s at 4K falling to **5,507 at 64K** (p90/p10 2.042x) |
+
+Full numbers, provenance and limits:
+[Llama 1K–64K](results/calibration/week9_llama31_8b_2470268/RESULTS.md) ·
+[Qwen 1K–8K](results/calibration/week9_a100_2468998/RESULTS.md).
+
+**Prefill time is not linear in context length.** Fitting
+`t(n) = c + a*n + b*n^2` (R^2 = 1.000, max residual 3.85%) shows the quadratic
+attention term is 7.4% of prefill time at 4K but **57.2% at 64K**. So a single
+median rate — which is what `experiments/calibrate_costs.py` reports —
+**understates `B` by ~2.6x at the ~122K median trace context**, and 4.3x at
+236K. The same fit on the independent Qwen data agrees (2.26x). Reproduce with
+`experiments/fit_prefill_scaling.py`; projections are in
+`prefill_scaling_projection.csv`.
+
+Since `b = B/c`, break-even retention times at trace-scale context are
+correspondingly too short — retention is *more* attractive at long context than
+the flat-rate model implies. This needs recomputing, not assuming.
+
+`c`, the opportunity cost of GPU memory, is still **not** calibrated, so
+break-even `b = B/c` remains a scenario sweep. The dataset and previous policy
+results are unchanged.
+
 ## Reproducibility
 
 Every experiment run writes its config file and the git commit hash into its results directory. Raw data stays out of git; summary CSVs and figures are committed. Predictor train/test splits are **by session**, never by individual pause — random splits leak later turns of a session into training.
@@ -254,8 +289,10 @@ bit-exact reproduction from seed + SHA256 alone are too strong.
    Under `c` fixed, `b` spans 622×; under `c` proportional, `b` is identical for every request and a
    fixed TTL becomes a strong baseline. The two modes disagree about whether prediction helps, so
    results are reported under both rather than one being assumed.
-3. **`B/c` is uncalibrated.** *(open — Week 9.)* Absolute GPU-seconds are not meaningful until
-   hardware measurement lands. All current claims are policy-vs-policy under one shared model.
+3. **`B/c` is partly calibrated.** *(`B` measured Week 9; `c` still open.)* Prefill throughput is
+   now measured on an A100 80GB (11,307 tok/s, Qwen2.5-7B fp16), which fixes `B` for contexts up
+   to 8K. `c`, the opportunity cost of holding GPU memory, is still an assumption, so absolute
+   GPU-seconds remain non-comparable and all claims stay policy-vs-policy under one shared model.
 4. **Pause-level vs request-level statistics.** *(settled.)* TraceLab's ~38 s median / ~44 min p99
    describe *complete requests*. Everything here uses pause-level numbers.
 
