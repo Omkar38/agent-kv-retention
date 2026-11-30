@@ -1,0 +1,27 @@
+{
+  "fit": {
+    "const_s": 0.01667673469596972,
+    "linear_s_per_token": 7.742713665614003e-05,
+    "quadratic_s_per_token2": 1.585521784117115e-09,
+    "r_squared": 0.9999996357362474,
+    "max_relative_residual": 0.03847236927077392,
+    "fitted_contexts": [
+      1024,
+      4096,
+      16384,
+      32768,
+      65536
+    ],
+    "median_times_s": [
+      0.0940079540014267,
+      0.3634521369822323,
+      1.713415236910805,
+      4.25384028092958,
+      11.90113716002088
+    ]
+  },
+  "flat_median_tokens_per_s": 9562.188806923104,
+  "measured_max_context": 65536,
+  "model": "t(n) = c + a*n + b*n^2; b captures quadratic attention cost",
+  "caveat": "Projections past measured_max_context are extrapolation. The quadratic form is motivated by attention cost, not validated beyond the measured range, and ignores paging/offload effects and any kernel switching at longer sequences."
+}

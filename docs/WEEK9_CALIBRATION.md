@@ -98,16 +98,26 @@ policies under matched traces and the calibrated prefill assumptions.
 5. Preserve the original 357,161-row, 33-column dataset and past experiment results.
 6. Distinguish simulator sensitivity from real-world latency improvements.
 
-## Collected result (2026-11-29)
+## Collected results
 
-The first step is done. On an NVIDIA A100 80GB PCIe (SeaWulf `a100-01`, Slurm
-job 2468998), Qwen2.5-7B in float16 prefills at a median **11,307 tok/s** over
-20 observations across 1K/2K/4K/8K contexts; p10 11,059, p90 11,501, spread
-1.044x. Artifacts, modeled `B`, the break-even sweep and the full limits list:
-[`results/calibration/week9_a100_2468998/RESULTS.md`](../results/calibration/week9_a100_2468998/RESULTS.md).
+Two runs on an NVIDIA A100 80GB PCIe (SeaWulf `a100-01`).
+
+**Job 2468998** — Qwen2.5-7B fp16, 1K/2K/4K/8K: median **11,307 tok/s**, spread
+1.044x. [Artifacts](../results/calibration/week9_a100_2468998/RESULTS.md).
+
+**Job 2470268** — Llama-3.1-8B fp16, 1K/4K/16K/32K/64K, LM head on the final
+position only: **11,270 tok/s at 4K falling to 5,507 at 64K**, spread 2.042x.
+[Artifacts](../results/calibration/week9_llama31_8b_2470268/RESULTS.md).
+
+The second run refutes the first run's implied linearity. Prefill is
+`t(n) = 1.67e-2 + 7.74e-5 n + 1.59e-9 n^2` (R^2 = 1.000, max residual 3.85%);
+the quadratic attention term is 7.4% of the time at 4K and 57.2% at 64K.
+A single median rate therefore understates `B` by **2.59x at 122,065 tokens**
+and 4.33x at 236,575. Fit and projections: `experiments/fit_prefill_scaling.py`.
 
 Per rule 4 above, `c0` remains uncalibrated: this is prefill-throughput
-calibration plus `c` sensitivity, NOT full hardware cost calibration.
+calibration plus `c` sensitivity, NOT full hardware cost calibration. Rule 2 is
+now satisfied across a 64x span of context rather than 8x.
 
 ## Remaining beyond the first Week 9 step
 

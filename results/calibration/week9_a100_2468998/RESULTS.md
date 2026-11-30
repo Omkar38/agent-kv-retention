@@ -36,7 +36,14 @@ rewrite changed no file — but `b1e5a58` no longer resolves in this repository.
 Overall: **median 11,307 tok/s**, p10 11,059, p90 11,501, min 11,025, max
 11,597. The p90/p10 spread is **1.044x** — prefill rate is essentially flat
 across this context range and highly repeatable, so a single median rate is a
-defensible summary here.
+defensible summary **over 1K–8K**.
+
+> **Superseded on this point.** A later run measured Llama-3.1-8B out to 64K
+> tokens and found throughput falls 2.05x from its 4K peak (p90/p10 = 2.042x).
+> The flat rate here is an artifact of stopping at 8K, not a property of the
+> hardware, and it must not be extrapolated: doing so understates `B` at the
+> ~122K trace median by ~2.3–2.6x. See
+> [`../week9_llama31_8b_2470268/RESULTS.md`](../week9_llama31_8b_2470268/RESULTS.md).
 
 Peak allocated VRAM includes model weights and activations. It is **not**
 isolated KV-cache bytes, so it does not establish KV capacity.
