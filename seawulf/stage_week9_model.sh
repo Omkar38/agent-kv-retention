@@ -25,6 +25,22 @@ mkdir -p "$RESULTS/models" "$RESULTS/hf_cache"
 export HF_HOME="$RESULTS/hf_cache"
 export XDG_CACHE_HOME="$RESULTS/cache"
 
+# HF_HOME is deliberately redirected to scratch so no weights or caches land in
+# the home quota. The side effect is that huggingface_hub then looks for the
+# cached login token at $HF_HOME/token and will not find one written by
+# 'huggingface-cli login' under $HOME. Point it back at the real file.
+DEFAULT_TOKEN_PATH="$HOME/.cache/huggingface/token"
+if [[ -z "${HF_TOKEN:-}" && -z "${HF_TOKEN_PATH:-}" && -f "$DEFAULT_TOKEN_PATH" ]]; then
+    export HF_TOKEN_PATH="$DEFAULT_TOKEN_PATH"
+fi
+if [[ -n "${HF_TOKEN:-}" ]]; then
+    echo "Auth: using HF_TOKEN from the environment"
+elif [[ -n "${HF_TOKEN_PATH:-}" ]]; then
+    echo "Auth: using token file $HF_TOKEN_PATH"
+else
+    echo "Auth: no token configured; gated repositories will fail" >&2
+fi
+
 # Download on the login node only when allowed by SeaWulf network policy.
 # To use a separately staged model instead, put its HF config and weights
 # under MODEL_DIR and skip this script.
@@ -66,3 +82,14 @@ manifest = {
 )
 print("Model staged:", dest)
 PY
+
+# Confirm the weights really landed on scratch and that nothing of consequence
+# was written to the home quota, which is small and shared.
+case "$MODEL_DIR" in
+    /gpfs/scratch/*) ;;
+    *) echo "WARNING: model dir $MODEL_DIR is not under /gpfs/scratch" >&2 ;;
+esac
+echo "Model dir:  $MODEL_DIR  ($(du -sh "$MODEL_DIR" 2>/dev/null | cut -f1))"
+echo "HF cache:   $HF_HOME  ($(du -sh "$HF_HOME" 2>/dev/null | cut -f1))"
+echo "Home usage: $(du -sh "$HOME/.cache/huggingface" 2>/dev/null | cut -f1 || echo n/a) in ~/.cache/huggingface"
+echo "Weight files: $(find "$MODEL_DIR" -name '*.safetensors' 2>/dev/null | wc -l) safetensors shards"
