@@ -35,7 +35,7 @@ manifests (or `git_commit.txt`) each experiment writes into `results/`. Authorsh
 - **Repository:** https://github.com/Omkar38/agent-kv-retention
 - **Frozen version for the final report:** branch `final-integration`, commit
   `66f16da4d19a2ada4f4a2e1892be77b9c1e6a8c2` (2026-12-08), plus `analysis/simulator_audit/`
-  (PR #4, which adds files only).
+  (PR #4: documentation and a diagnostic only, no change to code or results).
 - **Canonical input:** `analysis/dataset/pause_handoff.parquet`, 357,161 rows × 33 columns,
   derived from the public [TraceLab v0.0.1](https://github.com/uw-syfi/TraceLab/releases/tag/v0.0.1)
   coding-agent trace. The raw trace is not in the repository.
