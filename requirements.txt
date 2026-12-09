@@ -1,0 +1,2 @@
+-r week4/requirements.txt
+duckdb>=1.0
