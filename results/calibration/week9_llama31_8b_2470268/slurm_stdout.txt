@@ -1,0 +1,78 @@
+node=a100-01 arch=x86_64
+cpu=Intel(R) Xeon(R) Gold 6338 CPU @ 2.00GHz
+MODULEPATH=/etc/scl/modulefiles:/cm/local/modulefiles:/cm/shared/modulefiles:/etc/modulefiles/xeonMax:/etc/modulefiles/skylake:/etc/modulefiles/milan:/etc/modulefiles/haswell
+PYROOT=/gpfs/software/python/milan/3.12.0
+venv python 3.12.0
+PyTorch: 2.4.1+cu121 CUDA available: True
+GPU: NVIDIA A100 80GB PCIe
+Running real prefill measurements in /gpfs/scratch/olashkare/results/week9_2470268
+model=meta-llama/Llama-3.1-8B contexts=1024,4096,16384,32768,65536 logits=last
+LM head restricted to the final position via logits_to_keep=1
+n=   1024 repeat=0 0.0945s (10,841 tok/s)
+n=   1024 repeat=1 0.0940s (10,893 tok/s)
+n=   1024 repeat=2 0.0934s (10,958 tok/s)
+n=   1024 repeat=3 0.0935s (10,953 tok/s)
+n=   1024 repeat=4 0.0943s (10,860 tok/s)
+n=   4096 repeat=0 0.3631s (11,280 tok/s)
+n=   4096 repeat=1 0.3651s (11,219 tok/s)
+n=   4096 repeat=2 0.3635s (11,270 tok/s)
+n=   4096 repeat=3 0.3630s (11,284 tok/s)
+n=   4096 repeat=4 0.3650s (11,221 tok/s)
+n=  16384 repeat=0 1.7117s (9,572 tok/s)
+n=  16384 repeat=1 1.7126s (9,567 tok/s)
+n=  16384 repeat=2 1.7146s (9,556 tok/s)
+n=  16384 repeat=3 1.7134s (9,562 tok/s)
+n=  16384 repeat=4 1.7176s (9,539 tok/s)
+n=  32768 repeat=0 4.2400s (7,728 tok/s)
+n=  32768 repeat=1 4.2456s (7,718 tok/s)
+n=  32768 repeat=2 4.2538s (7,703 tok/s)
+n=  32768 repeat=3 4.2590s (7,694 tok/s)
+n=  32768 repeat=4 4.2628s (7,687 tok/s)
+n=  65536 repeat=0 11.8632s (5,524 tok/s)
+n=  65536 repeat=1 11.8797s (5,517 tok/s)
+n=  65536 repeat=2 11.9011s (5,507 tok/s)
+n=  65536 repeat=3 11.9176s (5,499 tok/s)
+n=  65536 repeat=4 11.9191s (5,498 tok/s)
+Wrote /gpfs/scratch/olashkare/results/week9_2470268/prefill_measurements.csv and provenance JSON.
+Summarizing throughput and calculating assumed-cost scenarios
+{
+  "sample_count": 25,
+  "tokens_per_s_median": 9562.188806923104,
+  "tokens_per_s_p10": 5510.673840713565,
+  "tokens_per_s_p90": 11250.19590222438,
+  "context_tokens_min": 1024.0,
+  "context_tokens_max": 65536.0,
+  "method": "median of per-run observed context_tokens / prefill_time_s"
+}
+
+Scenario break-even times:
+                                                  min       median          max
+c_mode       c0_assumed kv_budget_tokens                                       
+fixed        0.1        300000               1.070885    25.701229   127.653827
+                        600000               1.070885    25.701229   127.653827
+                        1200000              1.070885    25.701229   127.653827
+             0.2        300000               0.535442    12.850614    63.826914
+                        600000               0.535442    12.850614    63.826914
+                        1200000              0.535442    12.850614    63.826914
+             0.4        300000               0.267721     6.425307    31.913457
+                        600000               0.267721     6.425307    31.913457
+                        1200000              0.267721     6.425307    31.913457
+             0.8        300000               0.133861     3.212654    15.956728
+                        600000               0.133861     3.212654    15.956728
+                        1200000              0.133861     3.212654    15.956728
+proportional 0.1        300000             313.735700   313.735700   313.735700
+                        600000             627.471400   627.471400   627.471400
+                        1200000           1254.942800  1254.942800  1254.942800
+             0.2        300000             156.867850   156.867850   156.867850
+                        600000             313.735700   313.735700   313.735700
+                        1200000            627.471400   627.471400   627.471400
+             0.4        300000              78.433925    78.433925    78.433925
+                        600000             156.867850   156.867850   156.867850
+                        1200000            313.735700   313.735700   313.735700
+             0.8        300000              39.216963    39.216963    39.216963
+                        600000              78.433925    78.433925    78.433925
+                        1200000            156.867850   156.867850   156.867850
+
+Saved /gpfs/scratch/olashkare/results/week9_2470268 (no original dataset or results modified)
+Week 9 run complete: /gpfs/scratch/olashkare/results/week9_2470268
+Main files: /gpfs/scratch/olashkare/results/week9_2470268/prefill_measurements.csv and /gpfs/scratch/olashkare/results/week9_2470268/break_even_scenarios.csv

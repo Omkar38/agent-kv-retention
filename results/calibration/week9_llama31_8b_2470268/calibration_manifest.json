@@ -1,0 +1,33 @@
+{
+  "measurement_source": "/gpfs/scratch/olashkare/results/week9_2470268/prefill_measurements.csv",
+  "measured_prefill": {
+    "sample_count": 25,
+    "tokens_per_s_median": 9562.188806923104,
+    "tokens_per_s_p10": 5510.673840713565,
+    "tokens_per_s_p90": 11250.19590222438,
+    "context_tokens_min": 1024.0,
+    "context_tokens_max": 65536.0,
+    "method": "median of per-run observed context_tokens / prefill_time_s"
+  },
+  "interpretation": "Only prefill throughput is measured. B is estimated from throughput and context length. c_mode, c0, queueing penalty and KV budget are scenario assumptions, not directly calibrated values.",
+  "contexts": [
+    1024.0,
+    4096.0,
+    16384.0,
+    32768.0,
+    65536.0,
+    122065.0
+  ],
+  "budgets_tokens": [
+    300000,
+    600000,
+    1200000
+  ],
+  "c0_assumptions": [
+    0.1,
+    0.2,
+    0.4,
+    0.8
+  ],
+  "queueing_penalty_s_assumed": 0.0
+}

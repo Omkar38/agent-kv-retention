@@ -1,0 +1,18 @@
+{
+  "model_id": "/gpfs/scratch/olashkare/results/models/Qwen2.5-7B",
+  "gpu_name": "NVIDIA A100 80GB PCIe",
+  "dtype": "float16",
+  "torch_version": "2.4.1+cu121",
+  "transformers_version": "4.57.6",
+  "python_version": "3.12.0",
+  "sequence_lengths": [
+    1024,
+    2048,
+    4096,
+    8192
+  ],
+  "warmup": 2,
+  "repeats": 5,
+  "method": "CUDA synchronized forward pass with use_cache=True on synthetic input",
+  "caveat": "Peak allocated VRAM includes model and activations; not measured isolated KV-cache bytes. No queueing or concurrent-request calibration."
+}
