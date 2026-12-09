@@ -29,7 +29,11 @@ Run from repository root after installing existing dependencies and preparing ca
 
 The new experiment jointly tunes lambda and probability threshold only on inner held-out sessions, calibrates within the fit partition, and scores disjoint outer sessions. It adds full-timeout and actual-hold empirical CDF baselines using exact empirical mass at bounded candidate TTLs. Both are objective-level reconstructions under shared modeled costs, not reproduction of Continuum's entire system. Results go in results/final_validation/; old CSVs are preserved. Bootstrap intervals condition on fitted folds and do not include retraining uncertainty.
 
-No new numerical claims until execution succeeds. Optional hardware calibration and integration of history-based predictor into multi-request simulation are not part of this minimum patch. The existing scarce simulator uses q50/q90, not history. Keep these limitations explicit on slides.
+## Executed validation results (committed November 29)
+
+The experiment subsequently completed; see [summary.csv](../results/final_validation/summary.csv), [fold_selection.csv](../results/final_validation/fold_selection.csv) and [paired_bootstrap.csv](../results/final_validation/paired_bootstrap.csv). With session history, normalized cost fell from 1.4814 to 1.4301 (3.47% improvement) under fixed c and from 1.4185 to 1.3489 (4.91%) under proportional c. Paired differences favoring history over break-even are 0.0513 [0.0123, 0.0906] and 0.0697 [0.0465, 0.0930]. The actual-hold empirical TTL is better under fixed c; under proportional c the difference is not statistically significant. These are modeled costs and bootstrap intervals conditional on fitted folds.
+
+Week 9 hardware measurements are now available separately. They have not been incorporated into these policy experiments. The historical simulator uses q50/q90, not history, and its accounting defects make its system-level results provisional. See [final report support and audit status](final_report/README.md).
 
 ## Three slides
 

@@ -11,7 +11,7 @@ so `results/` must exist before `sbatch`.
 - Working repository: /gpfs/scratch/$USER/agent-kv-retention
 - All generated outputs: **/gpfs/scratch/$USER/results**
 - Python environment: results/venv
-- Downloaded model: results/models/Qwen2.5-7B
+- Downloaded model: results/models/Llama-3.1-8B (default)
 - Run artifacts: results/week9_JOBID/
 - Slurm logs: results/week9_JOBID.out and results/week9_JOBID.err
 
@@ -32,7 +32,7 @@ On SeaWulf:
 ~~~bash
 mkdir -p /gpfs/scratch/$USER/results
 cd /gpfs/scratch/$USER
-git clone -b week9-olashkare-paths \
+git clone -b final-integration \
   https://github.com/Omkar38/agent-kv-retention.git agent-kv-retention
 cd agent-kv-retention
 ~~~
@@ -42,8 +42,8 @@ If you already have the repository instead of cloning again:
 ~~~bash
 cd /gpfs/scratch/$USER/agent-kv-retention
 git fetch origin
-git switch week9-olashkare-paths
-git pull --ff-only origin week9-olashkare-paths
+git switch final-integration
+git pull --ff-only origin final-integration
 ~~~
 
 ## 2. Install packages (once, on the login node)
@@ -69,16 +69,14 @@ bash seawulf/stage_week9_model.sh \
   2>&1 | tee /gpfs/scratch/$USER/results/week9_model_download.log
 ~~~
 
-The default is Qwen/Qwen2.5-7B (an open-weight 7B causal LM, Apache-2.0).
-Weights and Hugging Face caches are stored within results/. The download may
+The current default is meta-llama/Llama-3.1-8B (gated; accept the model license and configure HF_TOKEN or a Hugging Face login first). Qwen/Qwen2.5-7B is an ungated alternative. Weights and Hugging Face caches are stored within results/. The download may
 be large and requires network access; check scratch quota and SeaWulf policies.
 If the login node cannot reach Hugging Face, download or copy a compatible
 local Hugging Face model directory (with config.json and weights) to
-results/models/Qwen2.5-7B before submitting. This script is a staging action;
+results/models/Llama-3.1-8B (or the selected model directory) before submitting. This script is a staging action;
 the Slurm job deliberately runs with offline model loading.
 
-**Scientific caveat:** This model is NOT Llama 3.1 and a result for Qwen must
-be labeled as Qwen, not presented as a measured Llama throughput.
+**Historical measurement provenance:** both committed jobs used float16. The current script defaults to bfloat16. Set the model, context list, logits mode and dtype explicitly when reproducing a historical configuration.
 
 ## 4. Submit to the A100 GPU partition
 
@@ -90,9 +88,7 @@ sbatch seawulf/week9_a100.slurm
 squeue -u "$USER"
 ~~~
 
-The job requests ONE A100 GPU, four CPU threads, 50 GB system RAM and up to
-two hours. It benchmarks 1,024 / 2,048 / 4,096 / 8,192-token contexts with
-two warmups and five measured repetitions each. It runs CPU unit tests,
+The current job requests ONE A100 GPU, four CPU threads, 50 GB system RAM and 30 minutes. By default it benchmarks 1,024 / 4,096 / 16,384 / 32,768 / 65,536 tokens with two warmups and five measured repetitions each. It runs CPU unit tests,
 records GPU and software details, and computes break-even sensitivity under
 both fixed and proportional c modes. The GPU job itself requires no network
 connection.
@@ -133,10 +129,27 @@ must be fixed before results can be interpreted.
 Prefill measurements estimate the B component under this specific GPU, model,
 dtype and input lengths. They do NOT calibrate c (lost service capacity from
 retaining KV memory), queueing under concurrent requests, or isolated KV
-memory demand. The 8,192-token maximum is much shorter than the approximately
+memory demand. The 65,536-token maximum of the Llama run is shorter than the approximately
 122K-token median context of the held-out traces, so extrapolation to those
 contexts must be identified rather than reported as directly measured.
 
-After collecting data, rerun the matched policies using justified calibrated
-parameters and compare both c-mode assumptions. No official 357,161-row
+Re-running the matched policies with the nonlinear fitted prefill cost and calibrating c remain future work. No official 357,161-row
 33-column dataset or previous experiment results are modified by this job.
+
+## Historical benchmark settings
+
+The committed Qwen and Llama measurement files are already in `results/calibration/`. To request configurations corresponding to the report (subject to hardware availability):
+
+```bash
+# Qwen 1K–8K, all-position logits
+export WEEK9_MODEL_ID=Qwen/Qwen2.5-7B WEEK9_CONTEXTS=1024,2048,4096,8192 WEEK9_LOGITS=all WEEK9_DTYPE=float16
+bash seawulf/stage_week9_model.sh
+sbatch seawulf/week9_a100.slurm
+
+# Llama 1K–64K, final-position logits
+export WEEK9_MODEL_ID=meta-llama/Llama-3.1-8B WEEK9_CONTEXTS=1024,4096,16384,32768,65536 WEEK9_LOGITS=last WEEK9_DTYPE=float16
+bash seawulf/stage_week9_model.sh
+sbatch seawulf/week9_a100.slurm
+```
+
+Actual historical jobs: [Qwen 2468998](../results/calibration/week9_a100_2468998/RESULTS.md) and [Llama 2470268](../results/calibration/week9_llama31_8b_2470268/RESULTS.md). No new GPU job is needed to reproduce the scaling fit from saved measurements.

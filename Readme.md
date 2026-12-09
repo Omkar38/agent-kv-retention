@@ -48,7 +48,7 @@ The older [October project report](docs/PROJECT_REPORT.md) and [policy report](r
 
 ## Installation and execution
 
-From a fresh clone (CPU suffices for all policy evaluation, figures and fitting to saved measurements):
+From a fresh clone (CPU suffices for all policy evaluation, figures and fitting to saved measurements). Use a disposable checkout for any regeneration that writes to committed result paths, including final validation:
 
 ```bash
 git clone --branch final-integration https://github.com/Omkar38/agent-kv-retention.git
@@ -92,7 +92,7 @@ cp results/week4_handoff/{simulator_all_tool_pauses.csv.gz,predictions_test.csv}
 python3 week6_simulatory.py
 ```
 
-The derived datasets are committed; raw TraceLab v0.0.1 is not. See [dataset guide](analysis/dataset/README.md) and [Week 3](week3/README.md) for raw trace reconstruction. Seed 560 is used in the final validation, with fold-specific classifier seeds; package builds can affect predictions. The final report's claimed exact reproduction and test counts need the original verification records to independently confirm them. See [reproduction notes](docs/final_report/README.md).
+The derived datasets are committed; raw TraceLab v0.0.1 is not. See [dataset guide](analysis/dataset/README.md) and [Week 3](week3/README.md) for raw trace reconstruction. Seed 560 is used in the final validation, with fold-specific classifier seeds; package builds can affect predictions. The final report's claimed exact reproduction and test counts need the original verification records to independently confirm them. The dependency list specifies minimum versions rather than a frozen verification environment. See [reproduction notes](docs/final_report/README.md).
 
 For new GPU measurements only, see [SeaWulf instructions](seawulf/README.md). Historical data are already available and no new GPU run is needed for CPU reproduction.
 
