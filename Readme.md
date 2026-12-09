@@ -22,7 +22,174 @@ This branch consolidates existing work for group review. No new experimental run
 - [Final grouped validation and proof](docs/FINAL_PRESENTATION_VALIDATION.md), [summary](results/final_validation/summary.csv), [bootstrap intervals](results/final_validation/paired_bootstrap.csv): history-based policy improves modeled cost over break-even by 3.47% (fixed c) and 4.91% (proportional c). It loses to actual-hold empirical TTL under fixed c and is not significantly different under proportional c. Full-timeout and actual-hold baselines are objective-level reconstructions, not a full Continuum reproduction.
 - [Week 9 hardware measurements](docs/WEEK9_CALIBRATION.md): A100 prefill timings up to 64K; extrapolation beyond the measurement range is not direct measurement. The nonlinear fit has not been integrated into the historical policy runs; c remains uncalibrated.
 - [Independent Week 6 simulator](week6/WEEK6_REPORT.md) and [code](week6_simulatory.py): separate FIFO replay, not a replacement for src/sim.py. The historical multi-request results use earlier predictors, not the final history classifier.
+- [Simulator audit](analysis/simulator_audit/README.md): in `src/sim.py`, a session evicted while decoding or waiting for re-prefill is re-admitted without re-prefill. The presented multi-request numbers are unchanged; with that recompute charged, all seven policies converge (600K, 8×), so the multi-request ranking is not robust.
 - Updated Week 4 artifacts and code from the later Week 4 correction commits are included; older committed downstream outputs are preserved with their original provenance. See [integration notes](docs/INTEGRATION_REVIEW.md).
+
+## Implementation and reproduction
+
+This section explains what the code does and how to rerun it. Commit hashes come from the
+manifests (or `git_commit.txt`) each experiment writes into `results/`. Authorship comes from `git log`.
+
+### 1. Repository and frozen version
+
+- **Repository:** https://github.com/Omkar38/agent-kv-retention
+- **Frozen version for the final report:** branch `final-integration`, commit
+  `66f16da4d19a2ada4f4a2e1892be77b9c1e6a8c2` (2026-12-08), plus `analysis/simulator_audit/`
+  (PR #4, which adds files only).
+- **Canonical input:** `analysis/dataset/pause_handoff.parquet`, 357,161 rows × 33 columns,
+  derived from the public [TraceLab v0.0.1](https://github.com/uw-syfi/TraceLab/releases/tag/v0.0.1)
+  coding-agent trace. The raw trace is not in the repository.
+- **Commit that produced each committed result:**
+
+| Result | Script | Commit in its manifest |
+|---|---|---|
+| Single-pause policy scores, error sweep (`results/policy/`) | `experiments/run_single_pause.py` | `c6562e6` |
+| Budget × load simulation (`results/policy/sweeps.csv`) | `experiments/run_sweeps.py` | `c6562e6` |
+| Scarce-memory simulation (`results/policy/scarce.csv`) | `experiments/run_scarce.py` | `0f1a1f1` |
+| Decision classifier (`results/policy/classifier_*`) | `experiments/run_classifier.py` | `3beb719` |
+| Session-history features and 5-fold CV (`results/policy/feature_*`) | `experiments/run_features.py`, `run_feature_cv.py` | `f39d575` |
+| Final grouped validation (`results/final_validation/`) | `experiments/run_final_validation.py` | `1fd5d98` |
+| Week 4 extended analysis (`results/week4_extended/`) | `week4/run_remaining.sh` | `91fe930` |
+| A100 prefill, Qwen2.5-7B, 1K–8K (`results/calibration/week9_a100_2468998/`) | `seawulf/week9_a100.slurm` | `b1e5a58` |
+| A100 prefill, Llama-3.1-8B, 1K–64K (`results/calibration/week9_llama31_8b_2470268/`) | `seawulf/week9_a100.slurm` | `b073ede` |
+
+### 2. Architecture and execution path
+
+```
+TraceLab v0.0.1 trace (syfi_coding_trace.duckdb, external)
+ └─ week3/build_pause_table.py ............ one row per agent pause (Version 2)
+     └─ analysis/validation/build_pause_handoff.py
+         └─ analysis/dataset/pause_handoff.parquet   ← every experiment starts here
+             ├─ week4_handoff.py ........... HGB duration predictor → results/week4_handoff/predictions_*.csv
+             │   └─ src/data.py ............ joins predictions to pauses (held-out sessions)
+             │       ├─ experiments/run_single_pause.py   per-pause cost: src/costs.py, src/policies.py, src/evaluate.py
+             │       └─ experiments/run_sweeps.py, run_scarce.py   multi-request: src/sim.py
+             ├─ experiments/run_classifier.py, run_features.py, run_feature_cv.py
+             │       P(T ≥ b) classifier with session history: src/classifier.py, src/features.py
+             └─ experiments/run_final_validation.py   grouped CV behind the final slide: src/final_validation.py
+experiments/benchmark_prefill.py (A100) → calibrate_costs.py → fit_prefill_scaling.py   Week 9 prefill measurements
+experiments/make_figures.py → results/figures/
+```
+
+What each part computes:
+
+- **Cost model (`src/costs.py`).** A pause of unknown length `T` kept for at most `τ` costs
+  `c·min(T, τ) + B·1[T > τ]`. `B = context_tokens / prefill_tokens_per_s`. `c` is either fixed
+  per session (`c_mode="fixed"`) or proportional to the cache's share of the KV budget
+  (`"proportional"`). Break-even is `b = B/c`.
+- **Policies (`src/policies.py`).** Each policy is a function from a `Decision` (predicted duration,
+  context length, tool) to a retention time `τ`: immediate eviction, always-retain, fixed TTL,
+  break-even TTL, Continuum-style TTL fitted on training sessions, the λ-policy, and a per-pause
+  clairvoyant that alone sees the true duration. The λ-policy reads one bit, whether the prediction
+  says `T ≥ b`. It then keeps the cache for `λ·b` if the bit says long and `b/λ` if it says short.
+  `λ = 1` is the break-even rule.
+- **Single-pause evaluation (`src/evaluate.py`).** Scores every held-out pause independently and
+  reports total cost relative to the clairvoyant, the cost decomposition, and a worst-case probe.
+- **Predictors.** `week4_handoff.py` trains histogram gradient boosting on pre-decision features
+  (tool, input size, context, turn), with train/validation/test split by session.
+  `src/classifier.py` predicts `P(T ≥ b)` directly and derives its acting threshold from the cost model.
+  `src/features.py` adds session-history features and asserts that no row sees its own or a later outcome.
+- **Final validation (`src/final_validation.py`).** Grouped 5-fold CV by session. λ and the threshold
+  are tuned only on inner sessions, scored on disjoint outer sessions, with a 2,000-resample paired
+  session bootstrap.
+- **Simulator (`src/sim.py`).** Discrete-event replay of sessions against a fixed KV-token pool. Events
+  are decode end, tool return and TTL expiry. When the pool is full an LRU victim is evicted. A
+  returning session whose cache is gone waits for a serialized re-prefill of its whole context.
+  Known issue: a session evicted while decoding or waiting for re-prefill is re-admitted without
+  re-prefill. See [`analysis/simulator_audit/`](analysis/simulator_audit/README.md).
+- **Hardware (`experiments/benchmark_prefill.py`).** Times one synchronized forward pass per context
+  length on a CUDA GPU (warmups discarded). `fit_prefill_scaling.py` fits `t(n) = c + a·n + b·n²`.
+
+### 3. Environment and dependencies
+
+- **Python and packages for all CPU experiments:** `week4/requirements.txt` (numpy, pandas, pyarrow,
+  scikit-learn, matplotlib, joblib). It gives minimum versions only.
+  - Committed results were produced with Python 3.13.7 on macOS arm64 (Week 4 extended analysis: 3.11.17).
+  - Last checked on 2026-12-09 on Linux with Python 3.13.18, numpy 2.5.3, pandas 3.0.5,
+    scikit-learn 1.9.1, pyarrow 26.0.1 and matplotlib 3.11.2.
+- **Hardware:** everything except Week 9 runs on CPU. The reruns listed under Verification ran on a
+  2-core, 7 GB Linux machine.
+- **Rebuilding the dataset (optional):** `duckdb` and the ~100 MB TraceLab trace; steps in
+  [`analysis/validation/README.md`](analysis/validation/README.md).
+- **Week 9 only:**
+  - NVIDIA A100 80GB PCIe on Stony Brook SeaWulf, Python 3.12.0, torch 2.4.1+cu121,
+    transformers 4.57.6, accelerate 1.15.0.
+  - `meta-llama/Llama-3.1-8B` is a gated Hugging Face model and needs an access token.
+  - Full package lists are in `results/calibration/*/python_packages.txt`; setup is in
+    [`seawulf/README.md`](seawulf/README.md).
+- **Report PDF:** pandoc and tectonic.
+- **Known non-determinism:** `HistGradientBoostingRegressor` results differ slightly across
+  platforms (see the reproducibility caveat below).
+
+### 4. Reproduction procedure
+
+Run from the repository root. Each step overwrites the committed CSVs in its `results/` folder, so
+`git diff results/` after a step shows whether it reproduced.
+
+```bash
+git clone https://github.com/Omkar38/agent-kv-retention && cd agent-kv-retention
+git checkout 66f16da4d19a2ada4f4a2e1892be77b9c1e6a8c2
+python3 -m pip install -r week4/requirements.txt
+
+# 1. Duration predictor (writes results/week4_handoff/predictions_*.csv, needed by steps 2-3)
+bash week4/run_week4.sh
+bash week4/run_remaining.sh                 # Week 4 extended analysis
+
+# 2. Single-pause policy evaluation
+python3 -m experiments.run_single_pause
+
+# 3. Multi-request simulation
+python3 -m experiments.run_sweeps           # ~19 min recorded
+python3 -m experiments.run_scarce           # ~16 min recorded
+
+# 4. Decision classifier and session-history features
+python3 -m experiments.run_classifier
+python3 -m experiments.run_features
+python3 -m experiments.run_feature_cv
+
+# 5. Final grouped validation (numbers on the final slide)
+python3 -m experiments.run_final_validation
+
+# 6. Figures and tests
+python3 -m experiments.make_figures
+python3 -m unittest discover -s tests -p 'test_*.py'
+python3 -m unittest discover -s week4/tests -p 'test_*.py'
+```
+
+- **Week 9 (needs SeaWulf):** `sbatch seawulf/week9_a100.slurm`. Then run
+  `python3 -m experiments.fit_prefill_scaling --measurements results/calibration/<run>/prefill_measurements.csv --out-dir results/calibration/<run>`.
+- **Simulator audit:** commands in [`analysis/simulator_audit/README.md`](analysis/simulator_audit/README.md).
+- **Run times:** the recorded times come from the manifests, measured on the authors' Mac. A run that
+  rebuilds the pause table from TraceLab follows [`week3/README.md`](week3/README.md) first.
+
+### 5. Verification and ownership
+
+**Verification**
+
+| Check | Result |
+|---|---|
+| Unit tests on the frozen commit | 59 pass in `tests/` and 12 in `week4/tests/` (2026-12-09) |
+| What the tests cover | break-even `B/c` in both cost modes; λ = 1 equals break-even; the worst case `1 + 1/λ` is reached and never exceeded; recomputation never falls as the budget shrinks; history features never cross sessions or use the current row; cost-derived threshold; final-validation objectives against brute force; prefill fit on synthetic data |
+| Final grouped validation rerun on the frozen commit | `summary.csv` total cost ratios match the committed file exactly in all 10 rows (2026-12-09); one average-precision value differs in the 6th decimal |
+| Scarce simulation rerun (`main` @ `a448bb7`) | the 6 prediction-free policies match `scarce.csv` exactly; λ / q90 differs by 0.2% because predictions were regenerated on another platform |
+| Simulator audit | multi-request rankings are not robust to the issue in §2; see `analysis/simulator_audit/` |
+
+**Ownership (from `git log` on the frozen commit)**
+
+| Component | Paths | Commits by |
+|---|---|---|
+| Pause table and workload characterization | `week3/` | Brian Park |
+| TraceLab statistics | `analysis/trace_facts/` | mainly hangting, David Mei |
+| Trace validation and canonical dataset | `analysis/validation/`, `analysis/dataset/` | hangting (dataset uploads also by 汤圆吸水不膨胀) |
+| Week 4 duration predictor | `week4_handoff.py`, `week4/` | hangting, David Mei |
+| Cost model, policies, simulator, evaluation, classifier, history features | `src/` (except `final_validation.py`), `experiments/run_*` (except final validation), `make_figures.py` | Omkar Lashkare |
+| Final grouped validation | `src/final_validation.py`, `experiments/run_final_validation.py` | hangting |
+| Week 9 prefill calibration | `experiments/benchmark_prefill.py`, `calibrate_costs.py`, `fit_prefill_scaling.py`, `seawulf/` | Omkar Lashkare, hangting |
+| Independent Week 6 simulator | `week6_simulatory.py`, `week6/` | David Mei |
+| Simulator audit | `analysis/simulator_audit/` | Zijie Shen |
+| Integration of branches | `final-integration` | hangting |
+
+The [Team](#team) table lists the roles planned at the start of the project.
 
 ## The problem
 
