@@ -97,6 +97,32 @@ The derived datasets are committed; raw TraceLab v0.0.1 is not. See [dataset gui
 
 For new GPU measurements only, see [SeaWulf instructions](seawulf/README.md). Historical data are already available and no new GPU run is needed for CPU reproduction.
 
+## Verification and ownership
+
+| Check | Result |
+| --- | --- |
+| Unit tests | 59 pass in `tests/` and 12 in `week4/tests/` |
+| What the tests cover | break-even `B/c` in both cost modes; λ = 1 equals break-even; the worst case `1 + 1/λ` is reached and never exceeded; recomputation never falls as the budget shrinks; history features never cross sessions or use the current row; cost-derived threshold; final-validation objectives against brute force; prefill fit on synthetic data |
+| Final grouped validation rerun | `summary.csv` total cost ratios match the committed file exactly in all 10 rows (2026-12-09); one average-precision value differs in the 6th decimal |
+| Scarce simulation rerun | the 6 prediction-free policies match `scarce.csv` exactly; λ / q90 differs by 0.2% because predictions were regenerated on another platform |
+| Simulator audit | multi-request rankings are not robust to the decode-eviction issue; see [`analysis/simulator_audit/`](analysis/simulator_audit/README.md) |
+
+Ownership below is derived from `git log` over the listed paths, so it reflects
+who committed each component rather than the roles planned at the start.
+
+| Component | Paths | Commits by |
+| --- | --- | --- |
+| Pause table and workload characterization | `week3/` | Brian Park |
+| TraceLab statistics | `analysis/trace_facts/` | mainly Hangting Lu, David Mei |
+| Trace validation and canonical dataset | `analysis/validation/`, `analysis/dataset/` | Hangting Lu |
+| Week 4 duration predictor | `week4_handoff.py`, `week4/` | Hangting Lu, David Mei |
+| Cost model, policies, simulator, evaluation, classifier, history features | `src/` (except `final_validation.py`), `experiments/run_*` (except final validation), `make_figures.py` | Omkar Lashkare |
+| Final grouped validation | `src/final_validation.py`, `experiments/run_final_validation.py` | Hangting Lu |
+| Week 9 prefill calibration | `experiments/benchmark_prefill.py`, `calibrate_costs.py`, `fit_prefill_scaling.py`, `seawulf/` | Omkar Lashkare, Hangting Lu |
+| Independent Week 6 simulator | `week6_simulatory.py`, `week6/` | David Mei |
+| Simulator audit | `analysis/simulator_audit/` | Zijie Shen |
+| Integration of branches, submission README | `final-integration`, `Readme.md` | Hangting Lu, Zijie Shen |
+
 ## References
 
 [TraceLab](https://arxiv.org/abs/2606.30560), [Continuum](https://arxiv.org/abs/2511.02230), [InferCept](https://arxiv.org/abs/2402.01869), [CacheWise](https://arxiv.org/abs/2606.16824), [ConServe](https://arxiv.org/abs/2606.01839), [Choi and Joshi](https://arxiv.org/abs/2608.30830), Purohit, Svitkina and Kumar (NeurIPS 2018), Wei and Zhang (NeurIPS 2020). Full bibliography in the separately submitted PDF.
