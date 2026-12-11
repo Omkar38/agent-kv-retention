@@ -3,7 +3,15 @@
 Group 9 — CSE 542 / AMS 560, Stony Brook University, Fall 2026.
 David Mei · Omkar Lashkare · Brian Park · Zijie Shen · Hangting Lu.
 
-**Submission candidate:** `final-integration`. The December 9, 2026 15-page final PDF is submitted separately. Its numerical experiments refer to snapshot `66f16da` and earlier provenance recorded in the result manifests. This update aligns documentation with that report; it does not change the historical policy or simulator results.
+## Repository & frozen version
+
+- Public repository: https://github.com/Omkar38/agent-kv-retention
+- Submission branch: `main`.
+- Documentation review date: December 10, 2026 (US Eastern).
+- Frozen experimental integration snapshot: [66f16da4d19a2ada4f4a2e1892be77b9c1e6a8c2](https://github.com/Omkar38/agent-kv-retention/tree/66f16da4d19a2ada4f4a2e1892be77b9c1e6a8c2).
+- Frozen reviewed implementation and verification snapshot: [852df111fe24766a9cbe1fc84dd593094f271217](https://github.com/Omkar38/agent-kv-retention/tree/852df111fe24766a9cbe1fc84dd593094f271217), December 10, 2026. This contains the integrated implementation, report-support scripts and the original S3 diagnostic. Subsequent documentation-only changes explain this same implementation without modifying its code or numerical outputs.
+
+The December 9, 2026 15-page final PDF is submitted separately. Its numerical experiments refer to snapshot `66f16da` and earlier provenance recorded in the result manifests (for example, [final validation manifest](results/final_validation/manifest.json)). The frozen reviewed implementation snapshot above can be checked out by its full SHA rather than relying on a moving branch. The final documentation revision should also be identified by its exact commit URL in the submission.
 
 ## Completed contributions and final findings
 
@@ -28,6 +36,50 @@ Lower is better (total modeled cost / total per-pause OPT). The actual-hold TTL 
 - [Independent Week 6 FIFO replay](week6/WEEK6_REPORT.md) is separate from the main simulator.
 - No engine-integrated prototype, offload tier, fully calibrated c, corrected coupled simulator or nonlinear-cost policy reruns are claimed.
 
+## Architecture & execution path
+
+The implementation is a trace-driven offline evaluation, not a deployed inference engine. The primary experiment is orchestrated by `experiments/run_final_validation.py`; the historical simulator and hardware measurement are separate execution paths.
+
+```text
+TraceLab v0.0.1 (raw DuckDB; not bundled)
+  -> week3/build_pause_table.py
+  -> analysis/validation/build_pause_handoff.py
+  -> analysis/dataset/pause_handoff.parquet (bundled)
+       |
+       +-> experiments/run_classifier.py: feature_frame()
+       |     -> src/costs.py: B, c, b, OPT
+       |     -> src/features.py: current-call and history features
+       |     -> experiments/run_features.py: fit_calibrated()
+       |          -> src/classifier.py: long-pause classifier
+       |     -> src/final_validation.py: choose_policy(), lambda_ttl(),
+       |          EmpiricalTTL (fit on training sessions)
+       |     -> experiments/run_final_validation.py: cost scoring,
+       |          grouped outer folds and paired session bootstrap
+       |     -> results/final_validation/
+       |
+       +-> week4_handoff.py -> results/week4_handoff/ (predictions)
+             -> src/data.py -> src/policies.py + src/sim.py
+             -> experiments/run_sweeps.py / run_scarce.py
+             -> results/policy/ (provisional system simulation)
+
+Separate A100 benchmark:
+  experiments/benchmark_prefill.py -> measured prefill CSV/JSON
+  -> experiments/fit_prefill_scaling.py -> scaling fit and projections
+  -> results/calibration/ (not fed back into the policy runs)
+```
+
+| Stage | Inputs and actual operation | Outputs |
+| --- | --- | --- |
+| Pause extraction and validation | [build_pause_table.py](week3/build_pause_table.py) extracts round-level timestamps, pause durations and context from TraceLab; [build_pause_handoff.py](analysis/validation/build_pause_handoff.py) categorizes rows, creates candidate features and assigns session splits. | Version-2 pause table and canonical 357,161-row, 33-column Parquet handoff. |
+| Cohort and features | [feature_frame](experiments/run_classifier.py) reads the canonical handoff, selects finite positive tool pauses and attaches tool signatures; [features.py](src/features.py) sorts by session and round and constructs shifted history features. | 311,764 supervised observations across 3,666 sessions; call-only and call-plus-history feature sets. |
+| Cost model | [costs.py](src/costs.py) maps context size to B=n/r+q, c and b=B/c. The default modeled settings are r=10,000 tokens/s, M=300,000 tokens, c0=0.4, q=0. | Break-even thresholds, long-pause training labels 1[T>=b], policy cost and per-pause OPT under fixed and proportional c. |
+| Prediction and policy | [run_features.py](experiments/run_features.py) and [classifier.py](src/classifier.py) fit and calibrate long-pause probabilities using fit sessions only; [final_validation.py](src/final_validation.py) selects lambda and threshold on separate tuning sessions, maps probabilities to retention times lambda*b or b/lambda, and fits both empirical TTL objectives on outer training sessions. | Held-out probabilities, retention times, tuned parameters and baseline decisions. |
+| Final evaluation | [run_final_validation.py](experiments/run_final_validation.py) uses five session-grouped outer folds, 20% inner tuning sessions, seed 560 and vectorized CostModel scoring. It pools held-out costs and calls the paired session-bootstrap helper in [run_feature_cv.py](experiments/run_feature_cv.py). | [summary.csv](results/final_validation/summary.csv), [fold_selection.csv](results/final_validation/fold_selection.csv), [paired_bootstrap.csv](results/final_validation/paired_bootstrap.csv), manifest. |
+| Historical evaluation | [week4_handoff.py](week4_handoff.py) generates held-out duration predictions; [data.py](src/data.py) rejoins them to canonical context sizes; [policies.py](src/policies.py), [evaluate.py](src/evaluate.py) and [sim.py](src/sim.py) implement scalar policy scoring and the separate event replay. | Historical ablations and provisional multi-request results in results/policy/. |
+| Hardware measurement | [benchmark_prefill.py](experiments/benchmark_prefill.py) times synchronized CUDA forward passes; [fit_prefill_scaling.py](experiments/fit_prefill_scaling.py) fits the measured medians. | Raw measurements, fit coefficients and extrapolations under results/calibration/. |
+
+The final grouped validation does not run the historical simulator or require a GPU. Its vectorized policy and empirical TTLs live in `src/final_validation.py`, while `src/policies.py` and `src/evaluate.py` are used by historical experiments. The classifier sees candidate decision-time metadata and earlier observed pauses, not the current outcome as a feature; the retrospective cohort and incomplete trace-timing certification remain limitations.
+
 ## Repository map
 
 | Path | Purpose |
@@ -47,13 +99,28 @@ Lower is better (total modeled cost / total per-pause OPT). The actual-hold TTL 
 
 The older [October project report](docs/PROJECT_REPORT.md) and [policy report](results/policy/REPORT.md) are historical; the final grouped validation supersedes exploratory parameter-selected CV claims.
 
-## Installation and execution
+## Environment & dependencies
+
+The root [requirements.txt](requirements.txt) includes [week4/requirements.txt](week4/requirements.txt) and DuckDB. The CPU pipeline uses NumPy, pandas, PyArrow, scikit-learn, matplotlib, joblib and DuckDB; GPU benchmarking additionally requires PyTorch, Transformers and Accelerate. The dependency files specify minimum versions, not an exact cross-platform lock.
+
+| Run | Recorded environment |
+| --- | --- |
+| Historical CPU policy experiments | Python 3.13.7, macOS 26.5 ARM64 (see [policy manifest](results/policy/manifest.json) and [feature CV manifest](results/policy/feature_cv_manifest.json)). |
+| December 9 CPU verification | Linux x86-64, Python 3.13, NumPy 2.5, pandas 3.0, scikit-learn 1.9.1, as reported in Section 7 of the final PDF. Exact patch versions and a complete CPU lockfile were not recorded in the available verification artifacts. |
+| Week 9 GPU measurements | Stony Brook SeaWulf, NVIDIA A100 80GB PCIe, Intel Xeon Gold 6338, Python 3.12.0, PyTorch 2.4.1+cu121 (CUDA 12.1), Transformers 4.57.6, float16; Llama uses SDPA and final-position logits. |
+| GPU environment package inventory | NumPy 2.5.5, pandas 3.1.1, scikit-learn 1.9.1, PyArrow 26.0.1, matplotlib 3.11.2, joblib 1.6.0, Accelerate 1.15.0, as recorded in the [GPU package inventory](results/calibration/week9_llama31_8b_2470268/python_packages.txt). These are GPU environment versions, not asserted to be the CPU verification versions. |
+
+See the [Llama benchmark manifest](results/calibration/week9_llama31_8b_2470268/prefill_measurements.json), [Qwen benchmark manifest](results/calibration/week9_a100_2468998/prefill_measurements.json) and [SeaWulf setup](seawulf/README.md). The measured prefill jobs used two warmups and five measured repeats per context length. No GPU or model weights are needed to reproduce the CPU policy evaluation or fit saved timings.
+
+## Reproduction procedure (installation and execution)
 
 From a fresh clone (CPU suffices for all policy evaluation, figures and fitting to saved measurements). Use a disposable checkout for any regeneration that writes to committed result paths, including final validation:
 
 ```bash
-git clone --branch final-integration https://github.com/Omkar38/agent-kv-retention.git
+git clone https://github.com/Omkar38/agent-kv-retention.git
 cd agent-kv-retention
+# Frozen reviewed implementation; later README-only revisions do not change execution.
+git checkout --detach 852df111fe24766a9cbe1fc84dd593094f271217
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt
@@ -86,18 +153,18 @@ python3 -m experiments.run_scarce
 python3 -m experiments.audit_simulator
 ```
 
-The independent FIFO replay expects a separate input directory:
+For the original S3 diagnostic, use the [documented commands](analysis/simulator_audit/README.md#reproduce) after generating Week 4 predictions. The independent FIFO replay expects a separate input directory:
 ```bash
 mkdir -p results/week6_inputs
 cp results/week4_handoff/{simulator_all_tool_pauses.csv.gz,predictions_test.csv} results/week6_inputs/
 python3 week6_simulatory.py
 ```
 
-The derived datasets are committed; raw TraceLab v0.0.1 is not. See [dataset guide](analysis/dataset/README.md) and [Week 3](week3/README.md) for raw trace reconstruction. Seed 560 is used in the final validation, with fold-specific classifier seeds; package builds can affect predictions. The final report's claimed exact reproduction and test counts need the original verification records to independently confirm them. The dependency list specifies minimum versions rather than a frozen verification environment. See [reproduction notes](docs/final_report/README.md).
+The derived datasets are committed; raw TraceLab v0.0.1 is not. See [dataset guide](analysis/dataset/README.md) and [Week 3](week3/README.md) for raw trace reconstruction. Seed 560 is used in the final validation, with fold-specific classifier seeds; package builds can affect predictions. The group's verification summary is below; original full logs would be needed for independent confirmation. The dependency list specifies minimum versions rather than a frozen verification environment. See [reproduction notes](docs/final_report/README.md).
 
 For new GPU measurements only, see [SeaWulf instructions](seawulf/README.md). Historical data are already available and no new GPU run is needed for CPU reproduction.
 
-## Verification and ownership
+## Verification & ownership
 
 | Check | Result |
 | --- | --- |
@@ -105,7 +172,9 @@ For new GPU measurements only, see [SeaWulf instructions](seawulf/README.md). Hi
 | What the tests cover | break-even `B/c` in both cost modes; λ = 1 equals break-even; the worst case `1 + 1/λ` is reached and never exceeded; recomputation never falls as the budget shrinks; history features never cross sessions or use the current row; cost-derived threshold; final-validation objectives against brute force; prefill fit on synthetic data |
 | Final grouped validation rerun | `summary.csv` total cost ratios match the committed file exactly in all 10 rows (2026-12-09); one average-precision value differs in the 6th decimal |
 | Scarce simulation rerun | the 6 prediction-free policies match `scarce.csv` exactly; λ / q90 differs by 0.2% because predictions were regenerated on another platform |
-| Simulator audit | multi-request rankings are not robust to the decode-eviction issue; see [`analysis/simulator_audit/`](analysis/simulator_audit/README.md) |
+| Simulator audit | multi-request rankings are not robust to the decode-eviction issue; see [`analysis/simulator_audit/`](analysis/simulator_audit/README.md) and its [committed diagnostic CSV](analysis/simulator_audit/decode_eviction_diagnostic.csv) |
+
+The test counts and CPU rerun comparisons above are the group's recorded verification statements, not new test executions for this documentation revision. Original full test logs are not available in the reviewed files. The S3 diagnostic CSV is direct supporting evidence for that separate configuration; it is not a reproduction of every percentage in the final PDF.
 
 Ownership below is derived from `git log` over the listed paths, so it reflects
 who committed each component rather than the roles planned at the start.
