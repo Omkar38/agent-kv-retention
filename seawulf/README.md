@@ -19,7 +19,7 @@ The repository and its scripts live outside results, but no measurements,
 manifests, logs, model downloads, Python environments or caches are written
 elsewhere intentionally.
 
-## 1. Log in and clone the new branch
+## 1. Log in and check out the frozen implementation
 
 From your local computer:
 
@@ -32,9 +32,9 @@ On SeaWulf:
 ~~~bash
 mkdir -p /gpfs/scratch/$USER/results
 cd /gpfs/scratch/$USER
-git clone -b final-integration \
-  https://github.com/Omkar38/agent-kv-retention.git agent-kv-retention
+git clone https://github.com/Omkar38/agent-kv-retention.git agent-kv-retention
 cd agent-kv-retention
+git checkout --detach 1f07d30ed4164e49536a9431d445da7a47607fac
 ~~~
 
 If you already have the repository instead of cloning again:
@@ -42,8 +42,7 @@ If you already have the repository instead of cloning again:
 ~~~bash
 cd /gpfs/scratch/$USER/agent-kv-retention
 git fetch origin
-git switch final-integration
-git pull --ff-only origin final-integration
+git checkout --detach 1f07d30ed4164e49536a9431d445da7a47607fac
 ~~~
 
 ## 2. Install packages (once, on the login node)

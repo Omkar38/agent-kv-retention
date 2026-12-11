@@ -1,6 +1,6 @@
 # Final report support and provenance
 
-The supplied 15-page PDF (AgentKV_Group9_Final_Report.pdf) describes results at integration snapshot 66f16da. The final grouped CV CSVs, fold selections, bootstrap results, historical ablations and A100 measurements are present in this repository. The original report author's LaTeX source, exact figure script, full Section 9 audit script/output and complete reproduction logs were not available in the reviewed files. A separate original S3 diagnostic and CSV are now committed in [analysis/simulator_audit/](../../analysis/simulator_audit/README.md). The PDF is submitted separately.
+The separately supplied final report (AgentKV_Group9_Final_Report_with_Contributions.pdf; 15 research-report pages plus one member-contributions page) describes results at integration snapshot 66f16da. The final grouped CV CSVs, fold selections, bootstrap results, historical ablations and A100 measurements are present in this repository. The original report author's LaTeX source, exact figure script, full Section 9 audit script/output and complete reproduction logs were not available in the reviewed files. A separate original S3 diagnostic and CSV are now committed in [analysis/simulator_audit/](../../analysis/simulator_audit/README.md). The PDF is submitted separately.
 
 The added make_figures.py reconstructs Figures 2–3 from committed CSV/JSON; it does not claim pixel-identical reproduction. The added experiments/audit_simulator.py independently instruments the historical simulator. It is not the original audit and was not run as part of this update. Do not cite it as proof of the report's exact audit percentages until its output and the original audit records are checked.
 
@@ -12,7 +12,7 @@ The committed [S3 diagnostic CSV](../../analysis/simulator_audit/decode_eviction
 - S2: 93–100% of misses queued, mean waits reported as 434–442 s at 1× and 3,929–3,984 s at 8×.
 - S3: 54–59% of forced evictions affect decoding sessions, whose next pause can regain the cache without paying re-prefill.
 - The historical simulator remains provisional. The new audit uses explicit definitions and writes separate outputs; it does not repair the simulator. The original audit may use different definitions/configurations.
-- The PDF reports 59 + 12 passing tests and exact reproduction on a verification machine. Those are author-reported, not newly verified. Obtain the original logs before describing this as independently confirmed.
+- The group reports 59 + 12 passing tests; the root README records the later CPU rerun comparisons, including small cross-platform differences. The full original execution logs are not bundled.
 
 ## Commands
 
@@ -31,4 +31,4 @@ Outputs are written to results/simulator_audit_reconstructed/. The reported Tabl
 
 ## Report author follow-up
 
-Upload original LaTeX and figure-generation source and original simulator audit code/results, if available; otherwise revise the PDF's claim that those exact sources are hosted. Confirm the original reproduction logs. The integrated work is now on main; use the frozen submission commit URL and retain the experimental snapshot citation. The 15-page limit is unaffected by these documentation changes.
+The original LaTeX source and full original S1–S3 audit artifacts are not bundled. The report's source-availability statement should distinguish the supplied reconstructed scripts from the original ones. The integrated work is now on main; use the frozen submission commit URL and retain the experimental snapshot citation. The course's 15-page limit still applies unless the instructor explicitly exempts the contribution page.
